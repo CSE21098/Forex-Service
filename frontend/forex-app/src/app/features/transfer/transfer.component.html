@@ -1,0 +1,191 @@
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+
+      <!-- Success State -->
+      @if (success) {
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-success text-white">
+            <h5 class="mb-0">Transfer Successful</h5>
+          </div>
+          <div class="card-body p-4">
+            <div class="text-center mb-4">
+              <div class="success-icon mb-3">&#10003;</div>
+              <h4 class="fw-bold">
+                {{ success.amount | currencyFormat:'' }} {{ success.fromCurrency }}
+                &rarr;
+                {{ success.convertedAmount | currencyFormat:'' }} {{ success.toCurrency }}
+              </h4>
+              <p class="text-muted mb-0">Reference: <strong>{{ success.reference }}</strong></p>
+            </div>
+            <table class="table table-bordered table-sm mb-4">
+              <tbody>
+                <tr><td class="fw-semibold">Status</td><td><span class="badge bg-success">{{ success.status }}</span></td></tr>
+                <tr><td class="fw-semibold">Fee</td><td>{{ success.fee | currencyFormat:'' }} {{ success.fromCurrency }}</td></tr>
+                <tr><td class="fw-semibold">Rate Applied</td><td>1 {{ success.fromCurrency }} = {{ success.rateApplied | currencyFormat:'' :6 }} {{ success.toCurrency }}</td></tr>
+                <tr><td class="fw-semibold">Recipient</td><td>{{ success.recipient.accountHolderName }} — {{ success.recipient.bankName }}</td></tr>
+              </tbody>
+            </table>
+            <div class="d-flex gap-2">
+              <button class="btn btn-outline-primary" (click)="viewHistory()">View History</button>
+              <button class="btn btn-primary" (click)="reset()">New Transfer</button>
+            </div>
+          </div>
+        </div>
+
+      <!-- Step 1: Transfer Details -->
+      } @else if (step === 1) {
+        <div class="card shadow-sm">
+          <div class="card-header bg-dark text-white d-flex align-items-center gap-2">
+            <span class="step-badge">1</span>
+            <span class="fw-semibold">Transfer Details</span>
+          </div>
+          <div class="card-body p-4">
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label class="form-label">Amount</label>
+                <input
+                  type="number"
+                  class="form-control"
+                  [(ngModel)]="amount"
+                  name="amount"
+                  min="0.01"
+                  placeholder="0.00"
+                />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">From</label>
+                <select class="form-select" [(ngModel)]="fromCode" name="from">
+                  @for (c of currencies; track c.code) {
+                    <option [value]="c.code">{{ c.flagEmoji }} {{ c.code }} — {{ c.name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">To</label>
+                <select class="form-select" [(ngModel)]="toCode" name="to">
+                  @for (c of currencies; track c.code) {
+                    <option [value]="c.code">{{ c.flagEmoji }} {{ c.code }} — {{ c.name }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <button class="btn btn-outline-primary mb-3" (click)="onPreview()" [disabled]="!amount || previewing">
+              @if (previewing) { <span class="spinner-border spinner-border-sm me-2"></span> } Preview Fee
+            </button>
+
+            @if (previewError) {
+              <div class="alert alert-danger py-2">{{ previewError }}</div>
+            }
+
+            @if (preview) {
+              <div class="fee-preview p-3 rounded mb-3">
+                <div class="row text-center g-2">
+                  <div class="col-6 col-md-3">
+                    <div class="small text-muted">Amount</div>
+                    <div class="fw-bold">{{ preview.amount | currencyFormat:'' }} {{ preview.fromCurrency }}</div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="small text-muted">Fee (1.5%)</div>
+                    <div class="fw-bold text-danger">- {{ preview.fee | currencyFormat:'' }} {{ preview.fromCurrency }}</div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="small text-muted">Rate</div>
+                    <div class="fw-bold">{{ preview.rate | currencyFormat:'' :6 }}</div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="small text-muted">Recipient Gets</div>
+                    <div class="fw-bold text-success">{{ preview.convertedAmount | currencyFormat:'' }} {{ preview.toCurrency }}</div>
+                  </div>
+                </div>
+              </div>
+              <button class="btn btn-primary w-100" (click)="goToStep2()">
+                Continue to Recipient Details &rarr;
+              </button>
+            }
+          </div>
+        </div>
+
+      <!-- Step 2: Recipient Details -->
+      } @else if (step === 2) {
+        <div class="card shadow-sm">
+          <div class="card-header bg-dark text-white d-flex align-items-center gap-2">
+            <span class="step-badge">2</span>
+            <span class="fw-semibold">Recipient Bank Details</span>
+          </div>
+          <div class="card-body p-4">
+
+            <!-- Transfer summary bar -->
+            <div class="alert alert-primary py-2 mb-4 text-center">
+              Sending <strong>{{ preview!.amount | currencyFormat:'' }} {{ preview!.fromCurrency }}</strong>
+              &rarr; <strong>{{ preview!.convertedAmount | currencyFormat:'' }} {{ preview!.toCurrency }}</strong>
+              &nbsp;·&nbsp; Fee: {{ preview!.fee | currencyFormat:'' }} {{ preview!.fromCurrency }}
+            </div>
+
+            <form (ngSubmit)="onSend()" #recipientForm="ngForm" novalidate>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Account Holder Name <span class="text-danger">*</span></label>
+                  <input required #holderRef="ngModel" type="text" class="form-control"
+                    name="accountHolderName" [(ngModel)]="accountHolderName" placeholder="John Doe" />
+                  @if (holderRef.invalid && (holderRef.dirty || holderRef.touched)) {
+                    <div class="text-danger small mt-1">Required.</div>
+                  }
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Bank Name <span class="text-danger">*</span></label>
+                  <input required #bankRef="ngModel" type="text" class="form-control"
+                    name="bankName" [(ngModel)]="bankName" placeholder="HSBC" />
+                  @if (bankRef.invalid && (bankRef.dirty || bankRef.touched)) {
+                    <div class="text-danger small mt-1">Required.</div>
+                  }
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Account Number <span class="text-danger">*</span></label>
+                  <input required #accRef="ngModel" type="text" class="form-control"
+                    name="accountNumber" [(ngModel)]="accountNumber" placeholder="GB29NWBK..." />
+                  @if (accRef.invalid && (accRef.dirty || accRef.touched)) {
+                    <div class="text-danger small mt-1">Required.</div>
+                  }
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">SWIFT / BIC / IFSC Code</label>
+                  <input type="text" class="form-control"
+                    name="swiftCode" [(ngModel)]="swiftCode" placeholder="NWBKGB2L" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Country <span class="text-danger">*</span></label>
+                  <input required #countryRef="ngModel" type="text" class="form-control"
+                    name="country" [(ngModel)]="country" placeholder="United Kingdom" />
+                  @if (countryRef.invalid && (countryRef.dirty || countryRef.touched)) {
+                    <div class="text-danger small mt-1">Required.</div>
+                  }
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Routing Number</label>
+                  <input type="text" class="form-control"
+                    name="routingNumber" [(ngModel)]="routingNumber" placeholder="Optional" />
+                </div>
+              </div>
+
+              @if (sendError) {
+                <div class="alert alert-danger mt-3 py-2">{{ sendError }}</div>
+              }
+
+              <div class="d-flex gap-2 mt-4">
+                <button type="button" class="btn btn-outline-secondary" (click)="goBack()">&larr; Back</button>
+                <button type="submit" class="btn btn-success flex-grow-1"
+                  [disabled]="recipientForm.invalid || sending">
+                  @if (sending) { <span class="spinner-border spinner-border-sm me-2"></span> }
+                  Confirm &amp; Send
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+
+    </div>
+  </div>
+</div>

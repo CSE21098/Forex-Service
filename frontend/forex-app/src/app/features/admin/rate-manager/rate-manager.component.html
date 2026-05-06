@@ -1,0 +1,123 @@
+<div class="container py-4">
+
+  <!-- Admin Nav -->
+  <div class="d-flex gap-2 mb-4">
+    <a routerLink="/admin/rates" routerLinkActive="btn-dark" class="btn btn-outline-dark btn-sm text-white">Rate Manager</a>
+    <a routerLink="/admin/reports" routerLinkActive="btn-dark" class="btn btn-outline-dark btn-sm">Reports & Analytics</a>
+  </div>
+
+  <h4 class="fw-bold mb-4">Rate Manager</h4>
+
+  <!-- Date Picker + Load -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label">Select Date</label>
+          <input type="date" class="form-control" [(ngModel)]="selectedDate" name="date" />
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-primary" (click)="loadRates()">Load Rates</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (successMsg) { <div class="alert alert-success py-2">{{ successMsg }}</div> }
+  @if (errorMsg)   { <div class="alert alert-danger py-2">{{ errorMsg }}</div> }
+
+  <div class="row g-4">
+
+    <!-- Rates Table -->
+    <div class="col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white fw-semibold">
+          Rates for {{ selectedDate }}
+        </div>
+        <div class="card-body p-0">
+          @if (loading) {
+            <app-spinner />
+          } @else if (rates.length === 0) {
+            <p class="text-muted text-center py-4">No rates found for this date.</p>
+          } @else {
+            <table class="table table-striped table-hover mb-0">
+              <thead class="table-dark">
+                <tr>
+                  <th>From</th>
+                  <th>To</th>
+                  <th class="text-end">Rate</th>
+                  <th class="text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of rates; track r.id) {
+                  <tr>
+                    <td class="fw-semibold">{{ r.fromCurrency }}</td>
+                    <td class="fw-semibold">{{ r.toCurrency }}</td>
+                    <td class="text-end">{{ r.rate | currencyFormat:'' :6 }}</td>
+                    <td class="text-center">
+                      <button class="btn btn-sm btn-outline-primary" (click)="startEdit(r)">Edit</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Add / Edit Form -->
+    <div class="col-lg-5">
+      <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white fw-semibold">
+          {{ editingId ? 'Edit Rate' : 'Add / Update Rate' }}
+        </div>
+        <div class="card-body">
+          <form (ngSubmit)="onSave()" #rateForm="ngForm" novalidate>
+            <div class="mb-3">
+              <label class="form-label">From Currency <span class="text-danger">*</span></label>
+              <select required class="form-select" [(ngModel)]="form.fromCurrencyCode" name="from"
+                [disabled]="!!editingId">
+                <option value="">Select...</option>
+                @for (c of currencies; track c.code) {
+                  <option [value]="c.code">{{ c.flagEmoji }} {{ c.code }} — {{ c.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">To Currency <span class="text-danger">*</span></label>
+              <select required class="form-select" [(ngModel)]="form.toCurrencyCode" name="to"
+                [disabled]="!!editingId">
+                <option value="">Select...</option>
+                @for (c of currencies; track c.code) {
+                  <option [value]="c.code">{{ c.flagEmoji }} {{ c.code }} — {{ c.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Rate <span class="text-danger">*</span></label>
+              <input required type="number" step="0.000001" min="0.000001"
+                class="form-control" [(ngModel)]="form.rate" name="rate" placeholder="e.g. 0.924500" />
+            </div>
+            <div class="mb-4">
+              <label class="form-label">Date <span class="text-danger">*</span></label>
+              <input required type="date" class="form-control" [(ngModel)]="form.date" name="formDate" />
+            </div>
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-success flex-grow-1"
+                [disabled]="rateForm.invalid || saving">
+                @if (saving) { <span class="spinner-border spinner-border-sm me-2"></span> }
+                Save Rate
+              </button>
+              @if (editingId) {
+                <button type="button" class="btn btn-outline-secondary" (click)="cancelEdit()">Cancel</button>
+              }
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
